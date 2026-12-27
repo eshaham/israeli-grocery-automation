@@ -67,6 +67,7 @@ import {
   HttpTransportOptions,
   LoginRedirectError,
 } from './core/HttpTransport';
+import { OrderNotCancelableError } from './core/OrderNotCancelableError';
 import { extractPromotionInfo } from './promotions';
 import {
   shufersalProductSearchResponseToSearchResults,
@@ -1206,7 +1207,7 @@ export class ShufersalSession
       throw new Error(`Order ${code} is not an active order`);
     }
     if (!order.isCancelable) {
-      throw new Error(`Order ${code} can no longer be cancelled`);
+      throw new OrderNotCancelableError(code);
     }
 
     await this.sendRequest(

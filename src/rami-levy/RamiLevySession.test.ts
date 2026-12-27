@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 
+import { OrderNotCancelableError } from '../core/OrderNotCancelableError';
 import { OrderStatus, SellingMethod } from '../core/types';
 import {
   RamiLevyLoginRequiredError,
@@ -592,6 +593,63 @@ describe('RamiLevySession', () => {
     await session.putOrderInUpdateMode('5685662');
 
     expect(sent[0].body).toEqual({ id: 5685662 });
+  });
+
+  function cancellableOrder(statusAfterCancel: string) {
+    const CANCEL_URL =
+      'https://www-api.rami-levy.co.il/api/v3/site/orders/cancel-order';
+    let cancelled = false;
+    const details = fixture('order-details') as {
+      data: Record<string, unknown>;
+    };
+    const { session, sent } = createSession({
+      'clubs/customer/77577': customerRoute,
+      'POST https://www.rami-levy.co.il/api/catalog': () => fixture('items'),
+      'GET https://www-api.rami-levy.co.il/api/v3/site/orders/5685662': () => ({
+        data: {
+          ...details.data,
+          isCanCancel: !cancelled,
+          status_api: cancelled ? statusAfterCancel : 'done',
+          supply_at: '2099-01-01 17:00:00',
+        },
+      }),
+      [`POST ${CANCEL_URL}`]: () => {
+        cancelled = true;
+        return { status: '200', data: true };
+      },
+    });
+    const cancelCalls = () =>
+      sent.filter((request) => request.url === CANCEL_URL);
+    return { session, cancelCalls };
+  }
+
+  it('cancels an order', async () => {
+    const { session, cancelCalls } = cancellableOrder('canceled');
+
+    await session.cancelOrder('5685662');
+
+    expect(cancelCalls().map((request) => request.body)).toEqual([
+      { id: 5685662 },
+    ]);
+  });
+
+  it('does not ask to cancel an order that can no longer be cancelled', async () => {
+    const { session, cancelCalls } = cancellableOrder('canceled');
+    await session.cancelOrder('5685662');
+
+    await expect(session.cancelOrder('5685662')).rejects.toBeInstanceOf(
+      OrderNotCancelableError,
+    );
+
+    expect(cancelCalls()).toHaveLength(1);
+  });
+
+  it('fails when Rami Levy still shows the order after cancelling it', async () => {
+    const { session } = cancellableOrder('done');
+
+    await expect(session.cancelOrder('5685662')).rejects.toBeInstanceOf(
+      RamiLevyOrderError,
+    );
   });
 
   it('serializes the token with its expiry and restores from it', async () => {

@@ -207,7 +207,8 @@ Main methods:
 - `selectTimeSlot(timeSlotCode)`: Select delivery time slot
 - `createOrder(removeMissingItems)`: Place a new order
 - `putOrderInUpdateMode(orderCode)`: Load existing order for modification
-- `cancelOrder(orderCode)`: Cancel an active order Shufersal still lets you cancel
+- `cancelOrder(orderCode)`: Cancel an active order. Throws
+  `OrderNotCancelableError` once Shufersal no longer allows it
 - `sendReceipt(orderNumber, email)`: Email order receipt
 - `serialize()`: Serialize session data
 - `close()`: Close the session
@@ -250,6 +251,8 @@ await session.selectTimeSlot(slots[0]);
 - `createOrder()` without a payment throws `RamiLevyPaymentRequiredError`,
   unless an order is open for editing (`putOrderInUpdateMode()`): then it
   updates that order with its existing payment
+- `cancelOrder(orderCode)` cancels an active order, and throws
+  `OrderNotCancelableError` once Rami Levy no longer allows it
 - `discardPayment(payment)` deletes a payment that won't be used
 - Every CVV entry makes the card company text the customer a "complete your
   registration" code. It also happens on Rami Levy's own site, and the code
