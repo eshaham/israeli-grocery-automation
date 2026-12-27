@@ -25,6 +25,7 @@ export type {
   PromotionLookupSupport,
   ReceiptEmailSupport,
 } from './core/GrocerySession';
+export { OrderNotCancelableError } from './core/OrderNotCancelableError';
 export { GrocerySessionError } from './core/SessionError';
 export { createProductCatalog } from './catalogs';
 export type { ProductCatalogOptions } from './catalogs';

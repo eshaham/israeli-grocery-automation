@@ -168,6 +168,11 @@ export interface RamiLevyPlaceOrderResponse {
   data?: { order_id?: number } | null;
 }
 
+export interface RamiLevyCancelOrderResponse {
+  status: string | number;
+  data?: boolean | null;
+}
+
 export interface RamiLevyStrip {
   storeId: number;
   stripId: number;

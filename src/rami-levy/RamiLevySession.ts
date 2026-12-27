@@ -3,6 +3,7 @@ import type {
   BarcodeLookupSupport,
   GrocerySession,
   InteractivePaymentSupport,
+  OrderCancelSupport,
   OrderUpdateSupport,
   PaymentForm,
   PaymentReference,
@@ -12,6 +13,7 @@ import {
   HttpStatusError,
   HttpTransport,
 } from '../core/HttpTransport';
+import { OrderNotCancelableError } from '../core/OrderNotCancelableError';
 import {
   AccountOrders,
   CartItemToAdd,
@@ -23,6 +25,7 @@ import {
   ExistingCartItem,
   OrderDetails,
   OrderInfo,
+  OrderStatus,
   Product,
   SearchResults,
   SellingMethod,
@@ -41,6 +44,7 @@ import {
 import { RAMI_LEVY_SITE_URL, RamiLevyCatalog } from './RamiLevyCatalog';
 import {
   RamiLevyAddress,
+  RamiLevyCancelOrderResponse,
   RamiLevyCard,
   RamiLevyCartResponse,
   RamiLevyCustomerResponse,
@@ -164,6 +168,7 @@ export class RamiLevySession
   implements
     GrocerySession,
     InteractivePaymentSupport,
+    OrderCancelSupport,
     OrderUpdateSupport,
     BarcodeLookupSupport
 {
@@ -537,6 +542,34 @@ export class RamiLevySession
   async getOrderInUpdateMode(): Promise<string | null> {
     const customer = await this.loadCustomer();
     return customer.user.edit_order ? String(customer.user.edit_order) : null;
+  }
+
+  async cancelOrder(code: string): Promise<void> {
+    const order = await this.getOrderDetails(code);
+    if (!order?.isCancelable) {
+      throw new OrderNotCancelableError(code);
+    }
+
+    const response = await this.request<RamiLevyCancelOrderResponse>(
+      'POST',
+      `${RAMI_LEVY_API_URL}/v3/site/orders/cancel-order`,
+      { id: Number(code) },
+    );
+    if (String(response.status) !== OK_STATUS || !response.data) {
+      throw new RamiLevyOrderError(
+        `Rami Levy did not cancel order ${code}: ${JSON.stringify(response)}`,
+      );
+    }
+
+    const after = await this.getOrderDetails(code);
+    if (after?.status !== OrderStatus.Canceled) {
+      throw new RamiLevyOrderError(
+        `Rami Levy accepted the cancellation of order ${code} but still shows it as ${String(after?.status)}`,
+      );
+    }
+    if (this.editOrderId === Number(code)) {
+      this.editOrderId = null;
+    }
   }
 
   async checkOrder(): Promise<void> {
