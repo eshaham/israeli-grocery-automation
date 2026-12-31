@@ -630,6 +630,59 @@ describe('getOrderConfirmationPath', () => {
   });
 });
 
+describe('createOrder', () => {
+  const DELIVERY_TIME = '2027-01-01T08:00:00.000Z';
+
+  beforeEach(() => {
+    jest.spyOn(console, 'info').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('places the order with a POST, the way the checkout page does', async () => {
+    const { session } = createSession([]);
+    const placedOrder = { deliveryDateTime: DELIVERY_TIME };
+    const checkout = {
+      directCart: {
+        entries: [],
+        consignments: [{ timeSlotStartTime: DELIVERY_TIME }],
+      },
+    };
+    const apiRequest = jest.fn((config: CartRequestConfig) =>
+      Promise.resolve(
+        config.path.startsWith('/checkout/placeOrder')
+          ? { success: true, redirect: '/miglog-confirmation' }
+          : false,
+      ),
+    );
+    Object.assign(session as unknown as Record<string, unknown>, {
+      resolvePendingCartMerge: jest.fn().mockResolvedValue(undefined),
+      openCartSummary: jest.fn().mockResolvedValue(undefined),
+      authenticateCheckoutWithRetry: jest.fn().mockResolvedValue({
+        threeDSecureEnabled: true,
+        threeDSecureTestMode: false,
+        paymeScriptUrls: [],
+      }),
+      getComposedCheckout: jest.fn().mockResolvedValue(checkout),
+      getPaymeClientHash: jest.fn().mockResolvedValue('hash'),
+      getConfirmedOrder: jest.fn().mockResolvedValue(placedOrder),
+      apiRequest,
+    });
+
+    await expect(
+      session.createOrder({ removeMissingItems: true }),
+    ).resolves.toBe(placedOrder);
+
+    expect(apiRequest).toHaveBeenCalledWith({
+      method: 'POST',
+      path: '/checkout/placeOrder?jwtPayme=hash&after3ds=false',
+      body: {},
+    });
+  });
+});
+
 const CHECKOUT_AUTH_FORM = {
   fields: { CSRFToken: 'token' },
   verifyPath: '/online/he/checkout/password/verify',
