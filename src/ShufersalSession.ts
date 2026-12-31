@@ -1109,8 +1109,9 @@ export class ShufersalSession
 
     console.info('createOrder: Placing order');
     const response = await this.apiRequest<ShufersalPlaceOrderResponse>({
-      method: 'GET',
+      method: 'POST',
       path: `/checkout/placeOrder?jwtPayme=${jwtPayme}&after3ds=false`,
+      body: {},
     });
     const confirmationPath = getOrderConfirmationPath(response);
     console.info('createOrder: Order placed successfully');
